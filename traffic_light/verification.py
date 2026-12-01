@@ -1,12 +1,12 @@
 """
-verification.py - Formal Automata Verification & Caltrans Civil Safety Audit.
+verification.py - Formal Automata Verification and Safety Checks.
 
 Formally proves:
 1. Totality: delta covers every (State, Symbol) pair.
 2. Determinism: Exactly one target state per (State, Symbol).
 3. Deadlock-Freedom & LTL Acceptance: Every reachable state has an acyclic path
    to an accepting state in F.
-4. Mutual Exclusion (Civil Safety Invariant): Under all reachable extended states,
+4. Mutual Exclusion (Safety Invariant): Under all reachable extended states,
    North-South and East-West signals are never simultaneously non-red.
 5. Preemption Bound: An emergency trigger is recognized immediately and enforces
    safe clearance without intermediate green transitions.
@@ -32,7 +32,7 @@ class VerificationReport:
         self.random_walk_steps: int = 0
 
     def summary(self) -> str:
-        status = "PASSED (CIVIL / CALTRANS CERTIFIED)" if (
+        status = "PASSED (SAFETY CHECKS)" if (
             self.is_total and self.deadlock_free and self.safety_invariant_holds
         ) else "FAILED"
 

@@ -71,11 +71,16 @@ class TestIntersection(unittest.TestCase):
         b.process(T)
         self.assertEqual(b.lights(), {EW: GREEN, NS: RED})
 
-    def test_emergency_all_red(self):
+    def test_emergency_direction_gets_green(self):
         b = Intersection()
         b.process(T)
+        b.process(ET, EW)
+        self.assertEqual(b.lights(), {NS: RED, EW: GREEN})
+
+    def test_emergency_defaults_to_current_axis(self):
+        b = Intersection()
         b.process(ET)
-        self.assertEqual(b.lights(), {NS: RED, EW: RED})
+        self.assertEqual(b.lights(), {NS: GREEN, EW: RED})
 
     def test_sensor_counts_waiting_but_not_in_emergency(self):
         b = Intersection()

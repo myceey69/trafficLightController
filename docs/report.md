@@ -12,11 +12,14 @@ M = (Q, Σ, δ, q0, F)
 - F = {Red, Green, Emergency_Active} (as specified in the assignment)
 - δ: total function, 5 × 4 = 20 transitions (see `traffic_light/dfa.py`; diagrams in `docs/`).
 
-## 3. Assignment inconsistency
+## 3. Assignment inconsistency and recovery choice
 Emergency_Cleared has an outgoing transition but no incoming one, so it is unreachable in the
 literal table; it is also non-accepting. Proposed fix: Emergency_Active + emergency_clear →
 Emergency_Cleared, then timer → Red (an all-red clearance interval before normal operation).
 Both versions are implemented (`--recovery` flag) and tested (`reachable_states()`).
+
+The default CLI follows the literal assignment table. The `--recovery` option makes
+Emergency_Cleared reachable and inserts the all-red recovery interval.
 
 ## 4. Completing δ
 | State | sensor | emergency_clear | emergency_trigger |
@@ -30,6 +33,7 @@ Text outside Σ is rejected by the CLI (equivalent to a dead state that is never
 ## 5. Extended state (optional extension)
 Kept OUTSIDE the DFA so the five-state design is untouched:
 - `green_axis` (NS or EW) alternates after each Yellow → Red;
+- `emergency_axis` (NS or EW) identifies the direction receiving emergency green;
 - `waiting` vehicle counter from the sensor;
 - output function: state → lights for both axes; an assertion forbids conflicting non-red lights.
 Strictly, DFA + these variables is an extended FSM; the report should say so honestly.
@@ -46,6 +50,7 @@ detection, invalid input, safety under 2000 random inputs, deterministic seeded 
 headless Pygame run with an ambulance.
 
 ## 8. Limitations / future work
-- Emergency direction unknown → everything red (could add direction-specific priority).
-- Yellow before emergency red is skipped (immediate override, as specified).
+- The DFA alphabet keeps `emergency_trigger` as one symbol; the direction is carried by the
+  extended intersection state and CLI command.
+- A yellow and all-red clearance interval before emergency green is not modeled.
 - Real systems add minimum-green, all-red clearance and pedestrian phases.

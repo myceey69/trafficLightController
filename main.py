@@ -8,7 +8,7 @@ import sys
 from traffic_light.dfa import Symbol
 from traffic_light.intersection import Intersection
 
-HELP = """Commands: timer | sensor | emergency_trigger | emergency_clear
+HELP = """Commands: timer | sensor | emergency_trigger_ns | emergency_trigger_ew | emergency_clear
           status | help | quit"""
 
 
@@ -35,6 +35,9 @@ def main():
             print(HELP)
         elif cmd == "status":
             pass
+        elif cmd in ("emergency_trigger_ns", "emergency_trigger_ew"):
+            axis = "NS" if cmd.endswith("_ns") else "EW"
+            box.process(Symbol.EMERGENCY_TRIGGER, axis)
         else:
             try:
                 box.process(Symbol(cmd))

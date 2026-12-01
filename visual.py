@@ -160,8 +160,8 @@ class World:
         self.transition_flash_timer: float = 0.0
         self.verification_report = verify_dfa(use_recovery_state)
 
-    def send(self, symbol: Symbol):
-        old, new = self.box.process(symbol)
+    def send(self, symbol: Symbol, emergency_axis=None):
+        old, new = self.box.process(symbol, emergency_axis)
         self.last_transition_symbol = symbol
         self.transition_flash_timer = 0.6
         ev_msg = f"{symbol.value:<17} | {old.value} -> {new.value}"
@@ -173,7 +173,7 @@ class World:
         self.telemetry.record_spawn(is_emergency=True)
         self.active_preemption_channel = f"{axis} Priority Corridor"
         if self.box.state != State.EMERGENCY_ACTIVE:
-            self.send(Symbol.EMERGENCY_TRIGGER)
+            self.send(Symbol.EMERGENCY_TRIGGER, axis)
             self.telemetry.record_evp_lock(0.0)
 
     def stop_line(self, axis: str) -> float:
