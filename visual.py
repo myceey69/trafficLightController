@@ -172,8 +172,9 @@ class World:
         self.cars.append(Vehicle(axis, emergency=True))
         self.telemetry.record_spawn(is_emergency=True)
         self.active_preemption_channel = f"{axis} Priority Corridor"
-        if self.box.state != State.EMERGENCY_ACTIVE:
-            self.send(Symbol.EMERGENCY_TRIGGER, axis)
+        was_active = self.box.state == State.EMERGENCY_ACTIVE
+        self.send(Symbol.EMERGENCY_TRIGGER, axis)
+        if not was_active:
             self.telemetry.record_evp_lock(0.0)
 
     def stop_line(self, axis: str) -> float:
@@ -246,6 +247,7 @@ class World:
         and strict compliance with stop lines before pedestrian crosswalks.
         """
         lights = self.box.lights()
+        emergency_active = self.box.state == State.EMERGENCY_ACTIVE
         for axis in (NS, EW):
             sl = self.stop_line(axis)
             road = sorted((c for c in self.cars if c.axis == axis and not c.emergency), key=lambda c: -c.s)
@@ -257,7 +259,9 @@ class World:
 
                 # Stop line constraint: only applies before entering the intersection
                 # Vehicles that already crossed the stop line continue through safely
-                if light_status == "RED" and car.front <= sl:
+                if emergency_active and car.front <= sl:
+                    target_stop = (sl - 2.0) - CAR_LEN / 2.0
+                elif light_status == "RED" and car.front <= sl:
                     # Vehicle stops with front bumper 2px before the stop line
                     target_stop = (sl - 2.0) - CAR_LEN / 2.0
                 elif light_status == "YELLOW":
