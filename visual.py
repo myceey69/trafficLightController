@@ -200,6 +200,11 @@ class World:
         """Approaches that still have vehicles from the current rush event on scene."""
         return {car.axis for car in self.cars if car.rush_hour}
 
+    @property
+    def active_emergency_axes(self) -> set[str]:
+        """Approaches that still have emergency vehicles on scene."""
+        return {car.axis for car in self.cars if car.emergency}
+
     def stop_line(self, axis: str) -> float:
         return STOP_LINE_NS if axis == NS else STOP_LINE_EW
 
@@ -510,21 +515,32 @@ def draw_intersection_canvas(screen: pygame.Surface, world: World):
             pygame.draw.circle(screen, s1, (cx_c - 4, cy_c), 4)
             pygame.draw.circle(screen, s2, (cx_c + 4, cy_c), 4)
 
-    # Live morning-rush direction indicator in the open upper-right area.
-    active_axes = world.active_morning_rush_axes
-    if active_axes:
+    # Live direction indicators in the open upper-right area. These are based on
+    # vehicles still on scene, so they remain until the final vehicle exits.
+    rush_axes = world.active_morning_rush_axes
+    emergency_axes = world.active_emergency_axes
+    if rush_axes or emergency_axes:
         rush_font = pygame.font.SysFont("consolas,monospace", 12, bold=True)
         direction_names = {
             NS: "ACTIVE: NORTH TO SOUTH",
             EW: "ACTIVE: WEST TO EAST",
         }
-        direction_lines = [direction_names[axis] for axis in (NS, EW) if axis in active_axes]
-        indicator_rect = pygame.Rect(SIM_W - 224, 18, 208, 22 + 18 * len(direction_lines))
-        pygame.draw.rect(screen, (26, 31, 39), indicator_rect, border_radius=5)
-        pygame.draw.rect(screen, COLOR_ACCENT_AMBER, indicator_rect, width=2, border_radius=5)
-        screen.blit(rush_font.render("MORNING RUSH", True, COLOR_TEXT_PRIMARY), (indicator_rect.x + 10, indicator_rect.y + 5))
-        for index, line in enumerate(direction_lines):
-            screen.blit(rush_font.render(line, True, COLOR_ACCENT_AMBER), (indicator_rect.x + 10, indicator_rect.y + 23 + 18 * index))
+        cards = []
+        if rush_axes:
+            cards.append(("MORNING RUSH", rush_axes, COLOR_ACCENT_AMBER))
+        if emergency_axes:
+            cards.append(("EMERGENCY VEHICLE", emergency_axes, (255, 75, 75)))
+
+        card_y = 18
+        for title, axes, accent in cards:
+            direction_lines = [direction_names[axis] for axis in (NS, EW) if axis in axes]
+            indicator_rect = pygame.Rect(SIM_W - 224, card_y, 208, 22 + 18 * len(direction_lines))
+            pygame.draw.rect(screen, (26, 31, 39), indicator_rect, border_radius=5)
+            pygame.draw.rect(screen, accent, indicator_rect, width=2, border_radius=5)
+            screen.blit(rush_font.render(title, True, COLOR_TEXT_PRIMARY), (indicator_rect.x + 10, indicator_rect.y + 5))
+            for index, line in enumerate(direction_lines):
+                screen.blit(rush_font.render(line, True, accent), (indicator_rect.x + 10, indicator_rect.y + 23 + 18 * index))
+            card_y += indicator_rect.height + 8
 
 
 def draw_dashboard_panel(screen: pygame.Surface, fonts: Dict[str, pygame.font.Font], world: World):
