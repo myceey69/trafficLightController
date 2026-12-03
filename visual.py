@@ -115,9 +115,10 @@ class Vehicle:
         (225, 55, 55),    # Red sedan
     ]
 
-    def __init__(self, axis: str, emergency: bool = False):
+    def __init__(self, axis: str, emergency: bool = False, rush_hour: bool = False):
         self.axis = axis
         self.emergency = emergency
+        self.rush_hour = rush_hour
         self.s: float = -CAR_LEN - 10.0
         self.target_speed: float = AMB_SPEED if emergency else SPEED
         self.current_speed: float = self.target_speed
@@ -158,6 +159,8 @@ class World:
         self.active_preemption_channel: Optional[str] = None
         self.last_transition_symbol: Optional[Symbol] = None
         self.transition_flash_timer: float = 0.0
+        self.morning_rush_active: bool = False
+        self.morning_rush_sides: set[str] = set()
         self.verification_report = verify_dfa(use_recovery_state)
 
     def send(self, symbol: Symbol, emergency_axis=None):
@@ -176,6 +179,26 @@ class World:
         self.send(Symbol.EMERGENCY_TRIGGER, axis)
         if not was_active:
             self.telemetry.record_evp_lock(0.0)
+
+    def start_morning_rush(self, vehicles_per_side: int = 4):
+        """Start a rush event and remember which approaches supplied its vehicles."""
+        sides = (NS, EW)
+        self.morning_rush_active = True
+        self.morning_rush_sides = set(sides)
+        for axis in sides:
+            for _ in range(vehicles_per_side):
+                self.cars.append(Vehicle(axis, rush_hour=True))
+
+    @property
+    def morning_rush_label(self) -> str:
+        """Human-readable approach names for the active morning-rush banner."""
+        names = {NS: "NORTH-SOUTH", EW: "EAST-WEST"}
+        return " + ".join(names[axis] for axis in (NS, EW) if axis in self.morning_rush_sides)
+
+    @property
+    def active_morning_rush_axes(self) -> set[str]:
+        """Approaches that still have vehicles from the current rush event on scene."""
+        return {car.axis for car in self.cars if car.rush_hour}
 
     def stop_line(self, axis: str) -> float:
         return STOP_LINE_NS if axis == NS else STOP_LINE_EW
@@ -235,6 +258,11 @@ class World:
             self.send(Symbol.TIMER)
 
         self.move_cars(effective_dt)
+
+        # Keep the banner visible until every vehicle from this rush event has cleared.
+        if self.morning_rush_active and not any(c.rush_hour for c in self.cars):
+            self.morning_rush_active = False
+            self.morning_rush_sides.clear()
 
         # Emergency vehicle clearance check
         if self.box.state == State.EMERGENCY_ACTIVE and not any(c.emergency for c in self.cars):
@@ -482,6 +510,22 @@ def draw_intersection_canvas(screen: pygame.Surface, world: World):
             pygame.draw.circle(screen, s1, (cx_c - 4, cy_c), 4)
             pygame.draw.circle(screen, s2, (cx_c + 4, cy_c), 4)
 
+    # Live morning-rush direction indicator in the open upper-right area.
+    active_axes = world.active_morning_rush_axes
+    if active_axes:
+        rush_font = pygame.font.SysFont("consolas,monospace", 12, bold=True)
+        direction_names = {
+            NS: "ACTIVE: NORTH TO SOUTH",
+            EW: "ACTIVE: WEST TO EAST",
+        }
+        direction_lines = [direction_names[axis] for axis in (NS, EW) if axis in active_axes]
+        indicator_rect = pygame.Rect(SIM_W - 224, 18, 208, 22 + 18 * len(direction_lines))
+        pygame.draw.rect(screen, (26, 31, 39), indicator_rect, border_radius=5)
+        pygame.draw.rect(screen, COLOR_ACCENT_AMBER, indicator_rect, width=2, border_radius=5)
+        screen.blit(rush_font.render("MORNING RUSH", True, COLOR_TEXT_PRIMARY), (indicator_rect.x + 10, indicator_rect.y + 5))
+        for index, line in enumerate(direction_lines):
+            screen.blit(rush_font.render(line, True, COLOR_ACCENT_AMBER), (indicator_rect.x + 10, indicator_rect.y + 23 + 18 * index))
+
 
 def draw_dashboard_panel(screen: pygame.Surface, fonts: Dict[str, pygame.font.Font], world: World):
     """Render Caltrans Traffic Operations Center (TMC) Telemetry & Automata Inspector."""
@@ -497,7 +541,13 @@ def draw_dashboard_panel(screen: pygame.Surface, fonts: Dict[str, pygame.font.Fo
     pygame.draw.rect(screen, COLOR_CARD_BG, header_rect, border_radius=6)
     pygame.draw.rect(screen, COLOR_CARD_BORDER, header_rect, width=1, border_radius=6)
     screen.blit(fonts["bold_15"].render("CALTRANS DISTRICT 7 | TRAFFIC OPERATIONS", True, (255, 255, 255)), (dash_x + 28, 18))
-    screen.blit(fonts["mono_11"].render("NEMA TS2 ACTUATED CONTROLLER & FORMAL DFA INSPECTOR", True, COLOR_TEXT_MUTED), (dash_x + 28, 40))
+    if world.morning_rush_active:
+        rush_text = f"MORNING RUSH ACTIVE: {world.morning_rush_label}"
+        rush_color = COLOR_ACCENT_AMBER
+    else:
+        rush_text = "NEMA TS2 ACTUATED CONTROLLER & FORMAL DFA INSPECTOR"
+        rush_color = COLOR_TEXT_MUTED
+    screen.blit(fonts["mono_11"].render(rush_text, True, rush_color), (dash_x + 28, 40))
 
     # 2. Automata Inspector Card (Interactive State Machine Visualizer)
     graph_rect = pygame.Rect(dash_x + 16, 74, dash_w - 32, 210)
@@ -668,9 +718,7 @@ def run(frames: Optional[int] = None, screenshot: Optional[Tuple[int, str]] = No
                 elif ev.key == pygame.K_w:
                     world.spawn_ambulance(EW)
                 elif ev.key == pygame.K_1:
-                    for _ in range(4):
-                        world.cars.append(Vehicle(NS))
-                        world.cars.append(Vehicle(EW))
+                    world.start_morning_rush()
                 elif ev.key == pygame.K_SPACE:
                     world.is_paused = not world.is_paused
                 elif ev.key in (pygame.K_EQUALS, pygame.K_PLUS):
