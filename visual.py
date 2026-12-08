@@ -176,6 +176,7 @@ class World:
         self.telemetry.record_spawn(is_emergency=True)
         self.active_preemption_channel = f"{axis} Priority Corridor"
         was_active = self.box.state == State.EMERGENCY_ACTIVE
+        # Reapply the trigger so a new emergency direction replaces an active one.
         self.send(Symbol.EMERGENCY_TRIGGER, axis)
         if not was_active:
             self.telemetry.record_evp_lock(0.0)
@@ -281,6 +282,7 @@ class World:
         """
         lights = self.box.lights()
         emergency_active = self.box.state == State.EMERGENCY_ACTIVE
+        # Hold normal traffic before the stop line while emergency traffic clears.
         for axis in (NS, EW):
             sl = self.stop_line(axis)
             road = sorted((c for c in self.cars if c.axis == axis and not c.emergency), key=lambda c: -c.s)
@@ -331,7 +333,7 @@ class World:
 
                 leader = car
 
-        # Emergency vehicles travel at high speed without stopping
+        # Emergency vehicles have priority movement during an active preemption.
         for car in self.cars:
             if car.emergency:
                 car.s += car.target_speed * dt

@@ -55,6 +55,7 @@ class Intersection:
 
     def process(self, symbol, emergency_axis=None):
         """Feed one symbol; returns (old_state, new_state)."""
+        # The DFA keeps one emergency symbol; direction is extended intersection context.
         if symbol == Symbol.EMERGENCY_TRIGGER:
             if emergency_axis not in (None, NS, EW):
                 raise ValueError(f"Invalid emergency axis: {emergency_axis!r}")
